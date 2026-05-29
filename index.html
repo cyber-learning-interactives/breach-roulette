@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Breach Roulette</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;font-family:'IBM Plex Sans',sans-serif;color:#d4d2cc;
+  background:radial-gradient(ellipse at 50% 40%,#0f1525 0%,#080c16 50%,#050810 100%)}
+
+/* INTRO SPLASH */
+#intro{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,8,16,0.95);backdrop-filter:blur(12px)}
+#intro.hidden{display:none}
+.intro-card{max-width:480px;width:90%;text-align:center}
+.intro-card .ic-icon{font-size:48px;margin-bottom:16px}
+.intro-card h1{font-size:24px;font-weight:700;margin-bottom:6px;background:linear-gradient(135deg,#2ec4a0,#4a90e2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.intro-card .ic-sub{font-size:13px;color:#666;margin-bottom:24px}
+.intro-card .rules{text-align:left;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);
+  border-radius:10px;padding:18px 22px;margin-bottom:24px}
+.intro-card .rules .r{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px;font-size:14px;color:#999;line-height:1.5}
+.intro-card .rules .r:last-child{margin-bottom:0}
+.intro-card .rules .r .ri{flex-shrink:0;width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px}
+.intro-card .go{background:linear-gradient(135deg,rgba(46,196,160,0.2),rgba(46,196,160,0.08));
+  border:1px solid rgba(46,196,160,0.3);color:#2ec4a0;
+  font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;
+  padding:14px 48px;border-radius:8px;cursor:pointer;transition:all 0.3s;letter-spacing:0.06em}
+.intro-card .go:hover{background:linear-gradient(135deg,rgba(46,196,160,0.3),rgba(46,196,160,0.15));border-color:rgba(46,196,160,0.5)}
+
+/* GAME AREA */
+#game{position:fixed;inset:0;z-index:1;display:none}
+#game.on{display:block}
+canvas#rain{position:fixed;inset:0;z-index:0}
+canvas#wc{position:fixed;inset:0;z-index:2}
+
+.ptr{position:fixed;left:50%;transform:translateX(-50%);z-index:5;
+  width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid #2ec4a0;
+  filter:drop-shadow(0 0 10px rgba(46,196,160,0.6)) drop-shadow(0 2px 4px rgba(0,0,0,0.5))}
+
+.sbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:4px;width:min(88vw,460px)}
+.sbar .s{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,0.04);transition:all 0.6s}
+.sbar .s.ok{background:#2ec4a0;box-shadow:0 0 6px rgba(46,196,160,0.4)}
+.sbar .s.bad{background:#d94f4f;box-shadow:0 0 6px rgba(217,79,79,0.4)}
+.slbl{position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:10;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:#445}
+
+.sbtn{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(14,18,28,0.8);backdrop-filter:blur(8px);
+  border:1px solid rgba(46,196,160,0.2);color:#2ec4a0;
+  font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;
+  padding:12px 36px;border-radius:8px;cursor:pointer;transition:all 0.3s;letter-spacing:0.06em}
+.sbtn:hover:not(:disabled){background:rgba(46,196,160,0.08);border-color:rgba(46,196,160,0.4)}
+.sbtn:disabled{opacity:0.15;cursor:default}
+
+/* QUESTION OVERLAY */
+.qov{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+  background:rgba(5,8,14,0.82);backdrop-filter:blur(8px)}
+.qov.show{display:flex;animation:fi 0.35s}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+
+.qc{background:linear-gradient(180deg,rgba(16,20,32,0.98),rgba(12,15,24,0.98));
+  border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:28px 32px;
+  max-width:560px;width:92%;box-shadow:0 24px 64px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.03);
+  animation:ci 0.4s cubic-bezier(0.22,1,0.36,1)}
+@keyframes ci{from{opacity:0;transform:translateY(14px) scale(0.97)}to{opacity:1;transform:none}}
+.qc .qt{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;letter-spacing:0.06em;margin-bottom:14px}
+.qc .qcase{font-size:15px;color:#999;line-height:1.6;margin-bottom:14px;padding:14px 16px;
+  background:rgba(255,255,255,0.015);border-radius:8px;border-left:3px solid rgba(255,255,255,0.06)}
+.qc .qq{font-size:17px;font-weight:600;line-height:1.45;margin-bottom:18px}
+.qc .qo{display:block;width:100%;text-align:left;
+  background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);
+  color:#bbb;font-size:14px;line-height:1.5;padding:13px 16px;border-radius:8px;
+  cursor:pointer;transition:all 0.25s;margin-bottom:7px;font-family:inherit}
+.qc .qo:hover:not(:disabled){background:rgba(255,255,255,0.055);border-color:rgba(255,255,255,0.12);color:#eee}
+.qc .qo.ok{background:rgba(46,196,160,0.1);border-color:rgba(46,196,160,0.3);color:#2ec4a0;animation:po 0.5s}
+.qc .qo.bad{background:rgba(217,79,79,0.08);border-color:rgba(217,79,79,0.25);color:#d94f4f;animation:sh 0.4s}
+.qc .qo:disabled{cursor:default}
+@keyframes po{0%{box-shadow:0 0 0 0 rgba(46,196,160,0.3)}100%{box-shadow:0 0 0 8px rgba(46,196,160,0)}}
+@keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.qc .qfb{font-size:14px;line-height:1.55;margin-top:14px;padding:14px 16px;border-radius:8px;display:none}
+.qc .qfb.show{display:block;animation:fi 0.3s}
+.qc .qfb.isok{background:rgba(46,196,160,0.05);border-left:3px solid rgba(46,196,160,0.3);color:#8db}
+.qc .qfb.isbad{background:rgba(217,79,79,0.05);border-left:3px solid rgba(217,79,79,0.25);color:#daa}
+.qc .qfb .ref{font-family:'IBM Plex Mono',monospace;font-size:11px;margin-top:8px;opacity:0.6}
+.qc .qnx{margin-top:14px;float:right;background:rgba(46,196,160,0.08);border:1px solid rgba(46,196,160,0.2);
+  color:#2ec4a0;padding:9px 22px;border-radius:7px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:12px;display:none}
+.qc .qnx.show{display:inline-block}
+.qc .qnx:hover{background:rgba(46,196,160,0.15)}
+
+/* RESULT */
+.rov{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;
+  background:rgba(5,8,14,0.88);backdrop-filter:blur(10px)}
+.rov.show{display:flex}
+.rc{text-align:center;animation:ci 0.5s}
+.rc .rt{font-size:26px;font-weight:700;margin-bottom:6px}
+.rc .rs{font-family:'IBM Plex Mono',monospace;font-size:44px;font-weight:600;margin:12px 0}
+.rc .rd{font-size:14px;color:#888;line-height:1.55;max-width:380px;margin:0 auto}
+.rc .rb{margin-top:18px;background:rgba(46,196,160,0.08);border:1px solid rgba(46,196,160,0.2);
+  color:#2ec4a0;padding:10px 28px;border-radius:7px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.rc .rb:hover{background:rgba(46,196,160,0.15)}
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="intro">
+<div class="intro-card">
+  <div class="ic-icon">🛡️</div>
+  <h1>Data Breach Roulette</h1>
+  <div class="ic-sub">Перевір свою інтуїцію в захисті даних — до початку курсу</div>
+  <div class="rules">
+    <div class="r"><div class="ri" style="background:rgba(46,196,160,0.1);color:#2ec4a0">⟳</div><div>Крутиш колесо — воно обирає тему. З'являється ситуація і питання — без термінів, лише логіка.</div></div>
+    <div class="r"><div class="ri" style="background:rgba(46,196,160,0.1);color:#2ec4a0">✓</div><div>Правильна відповідь — сегмент стає зеленим: ти утримав захист.</div></div>
+    <div class="r"><div class="ri" style="background:rgba(217,79,79,0.1);color:#d94f4f">✕</div><div>Неправильна — сегмент червоніє: стався витік даних.</div></div>
+    <div class="r"><div class="ri" style="background:rgba(74,144,226,0.1);color:#4a90e2">📖</div><div>Після кожної відповіді — пояснення та посилання на тему курсу, де це розглядається.</div></div>
+  </div>
+  <button class="go" onclick="startGame()">Почати</button>
+</div>
+</div>
+
+<!-- GAME -->
+<div id="game">
+<canvas id="rain"></canvas>
+<canvas id="wc"></canvas>
+<div class="ptr" id="ptr"></div>
+<div class="sbar" id="sbar"></div>
+<div class="slbl" id="slbl"></div>
+<button class="sbtn" id="sbtn" onclick="spin()">⟳ Spin</button>
+</div>
+<div class="qov" id="qov"><div class="qc" id="qc"></div></div>
+<div class="rov" id="rov"><div class="rc" id="rc"></div></div>
+
+<script>
+function startGame(){document.getElementById('intro').classList.add('hidden');document.getElementById('game').classList.add('on');initGame()}
+
+// ===== AUDIO =====
+const AC=new (window.AudioContext||window.webkitAudioContext)();
+function t(f,d,tp='sine',v=0.05){const o=AC.createOscillator(),g=AC.createGain();o.type=tp;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+function sT(){t(700+Math.random()*500,0.02,'square',0.012)}
+function sO(){t(523,0.12);setTimeout(()=>t(659,0.12,'sine',0.04),70);setTimeout(()=>t(784,0.18,'sine',0.03),140)}
+function sB(){t(180,0.2,'sawtooth',0.04);setTimeout(()=>t(140,0.25,'sawtooth',0.03),90)}
+
+// ===== DATA =====
+const CC={teal:[46,196,160],blue:[74,144,226],amber:[212,152,58],coral:[217,79,79],purple:[139,111,219]};
+const CS={teal:'#2ec4a0',blue:'#4a90e2',amber:'#d4983a',coral:'#d94f4f',purple:'#8b6fdb'};
+// Brighter versions for wheel
+const CB={teal:'#3eeabc',blue:'#5ea8f0',amber:'#f0a840',coral:'#f06060',purple:'#a888f0'};
+
+const topics=[
+{id:1,c:'blue',name:'Дані в системі',q:{cas:'Компанія зберігає резюме кандидатів у захищеній базі. Але ті самі дані автоматично копіюються в звіти, кеші, логи та аналітику.',qq:'Чи достатньо захистити лише основну базу?',
+  opts:['Ні — дані існують у багатьох місцях, і кожна копія потребує захисту','Так — копії автоматично успадковують захист основної бази даних','Так — копії містять лише частину даних і не становлять ризику','Ні — але проблема лише в кількості копій, їх треба просто видалити'],ans:0,ok:'Один документ існує в 6+ формах: файл, запис, лог, кеш, звіт. Захист однієї копії не захищає решту.',bad:'Кожна копія — окрема точка ризику. Захист бази не поширюється на логи чи кеші.',ref:'Тема 1 — Стани даних, приватність і роль криптографії'}},
+{id:2,c:'coral',name:'Хибна безпека',q:{cas:'Компанія звітує: «Ми все зашифрували.» Але один працівник має необмежений доступ до всіх даних — і до ключів шифрування.',qq:'Чи захищена система?',
+  opts:['Ні — шифрування без контролю доступу як сейф з ключем під килимком','Так — шифрування захищає дані незалежно від того хто має ключ','Так — авторизований працівник це частина легітимної системи безпеки','Ні — але проблема лише в довжині ключа, треба зробити його складнішим'],ans:0,ok:'Шифрування без обмеження доступу до ключів — ілюзія безпеки.',bad:'Якщо будь-хто може розшифрувати — захисту фактично немає, навіть якщо алгоритм стійкий.',ref:'Тема 2 — Практичні проблеми захисту даних'}},
+{id:3,c:'amber',name:'Правила гри',q:{cas:'AI-система оцінює кандидатів на роботу. Її рішення впливають на те, хто отримає запрошення на співбесіду.',qq:'Чи потрібні спеціальні правила безпеки — більше ніж для звичайного сайту?',
+  opts:['Так — система впливає на долю людей і потребує додаткових перевірок','Ні — правила безпеки однакові для всіх систем незалежно від призначення','Так — але тільки якщо система працює на території Європейського Союзу','Ні — стандартного шифрування і звичайного контролю доступу достатньо'],ans:0,ok:'Системи що впливають на рішення про людей підпадають під посилені вимоги.',bad:'Коли AI впливає на долю людей, стандартного захисту недостатньо — є спеціальні вимоги.',ref:'Тема 3 — Регуляторні вимоги до захисту даних і AI'}},
+{id:4,c:'teal',name:'Один ключ',q:{cas:'Ви шифруєте файл паролем і надсилаєте другу. Щоб прочитати, йому потрібен той самий пароль.',qq:'Яка головна складність?',
+  opts:['Як безпечно передати пароль, якщо захищеного каналу ще не існує','Такий підхід повністю безпечний і не має суттєвих обмежень','Проблема лише в тому що пароль може бути занадто коротким','Складність у тому що файл стає значно більшим після шифрування'],ans:0,ok:'Ключова проблема: обидві сторони потребують однакового секрету. Як його безпечно передати?',bad:'Головна проблема — передача секрету. Якщо пароль перехоплять — все шифрування марне.',ref:'Тема 4 — Симетрична криптографія'}},
+{id:5,c:'teal',name:'Різні замки',q:{cas:'Потрібно: (1) захистити файл від читання, (2) безпечно обмінятись паролем з незнайомцем, (3) довести авторство.',qq:'Чи вирішить один інструмент усі три задачі?',
+  opts:['Ні — це три різні задачі, кожна потребує окремого інструменту','Так — один універсальний алгоритм може вирішити всі задачі одразу','Так — достатньо надійного пароля, він покриває всі три потреби','Ні — але дві перші задачі точно вирішуються одним і тим самим методом'],ans:0,ok:'Шифрування, обмін ключами і підпис — три різні задачі з різними рішеннями.',bad:'Одним інструментом не обійтись — шифрування не доводить авторство і не передає ключ.',ref:'Тема 5 — Асиметрична криптографія і хешування'}},
+{id:6,c:'teal',name:'Довіра',q:{cas:'Ви заходите на сайт банку. Браузер показує замочок. Але хтось міг перехопити з\'єднання.',qq:'На чому побудована довіра що це справді сайт банку?',
+  opts:['На ланцюгу підтверджень: довірена організація засвідчила цей сайт','На тому що зашифроване з\'єднання автоматично гарантує справжність','На тому що адреса виглядає правильно і починається з HTTPS','На тому що зловмисники не можуть технічно створити підробний сайт'],ans:0,ok:'Існує система підтвердження: довірені організації засвідчують що ключ належить саме цьому сайту.',bad:'Шифрування каналу не означає що ви спілкуєтесь із тим з ким думаєте.',ref:'Тема 6 — PKI: інфраструктура відкритих ключів'}},
+{id:7,c:'teal',name:'Авторство',q:{cas:'Бухгалтер надіслав платіжне доручення. Гроші зникли. Бухгалтер каже: «Я нічого не надсилав.»',qq:'Який механізм довів би авторство?',
+  opts:['Електронний підпис — його може створити лише власник особистого ключа','Шифрування документа — воно автоматично підтверджує хто автор','Пароль на документі — знання пароля означає що ти і є автор','Збереження копії на сервері компанії як резервний доказ авторства'],ans:0,ok:'Електронний підпис прив\'язаний до конкретної людини і його неможливо підробити.',bad:'Потрібен механізм що однозначно прив\'язує документ до автора — без можливості заперечити.',ref:'Тема 7 — Системи електронно-цифрового підпису'}},
+{id:8,c:'teal',name:'Сліпі зони',q:{cas:'Компанія зашифрувала основну базу. Але ніхто не перевірив чи зашифровані бекапи, тимчасові файли та логи.',qq:'Чим небезпечне часткове шифрування?',
+  opts:['Зловмисник піде через незахищені копії — навіщо ламати двері якщо вікно відчинене','Часткове шифрування все одно набагато краще ніж повна відсутність захисту','Якщо основна база захищена то резервні копії не становлять окремого ризику','Тимчасові файли видаляються автоматично тому не потребують шифрування'],ans:0,ok:'Безпека визначається найслабшою ланкою. Незашифрований бекап = повний доступ.',bad:'Зловмисник завжди обере шлях найменшого опору — через те що не захищене.',ref:'Тема 8 — Алгоритми і ПЗ шифрування даних'}},
+{id:9,c:'teal',name:'Канал',q:{cas:'Дані між браузером і сервером зашифровані. Але сервери всередині компанії обмінюються даними відкритим текстом.',qq:'Чи є це проблемою?',
+  opts:['Так — зловмисник у мережі побачить дані що передаються між серверами','Ні — внутрішня мережа за визначенням безпечна і повністю довірена','Ні — зовнішній захист каналу робить внутрішній трафік безпечним автоматично','Так — але тільки якщо компанія використовує бездротову мережу в офісі'],ans:0,ok:'Внутрішня мережа не є автоматично безпечною. Один скомпрометований сервіс — і все видно.',bad:'Якщо зловмисник потрапив у мережу — він бачить увесь незашифрований внутрішній трафік.',ref:'Тема 9 — Захист при передачі: TLS, VPN, IPsec'}},
+{id:10,c:'amber',name:'Хто має ключ',q:{cas:'Сейф надійно замкнений. Але ключ лежить під килимком, і кожен працівник це знає.',qq:'Чого не вистачає?',
+  opts:['Контролю хто має доступ до ключа плюс журналу кожного використання','Сейф і замок достатні — проблема лише у поведінці працівників','Потрібен просто кращий замок з більш складним і довгим ключем','Все нормально — довірені працівники не становлять загрози безпеці'],ans:0,ok:'Надійне сховище + обмеження доступу + журнал. Без будь-якого елемента система вразлива.',bad:'Найкращий замок не захищає якщо ключ доступний кожному без контролю.',ref:'Тема 10 — Операційна криптографія: KMS, IAM, Audit'}},
+{id:11,c:'coral',name:'Ланцюг',q:{cas:'У будинку: замок, сигналізація, камери, охоронець. Але замок зламаний, охоронець на обіді, камера вимкнена, код сигналізації на стікері.',qq:'Жодна проблема не критична окремо. Чому разом — катастрофа?',
+  opts:['Прогалини утворили безперервний шлях — немає жодного бар\'єру','Кожна проблема окремо вже є критичною і потребує негайного виправлення','Кількість проблем не має значення — важливий тільки замок на дверях','Це не катастрофа — поки стоять стіни будинок залишається захищеним'],ans:0,ok:'Захист у глибину: кожен шар страхує інший. Коли всі прогалини збігаються — шлях наскрізь.',bad:'Безпека будується шарами. Коли всі мають прогалину одночасно — бар\'єрів не лишається.',ref:'Тема 11 — Помилки застосування криптографії'}},
+{id:12,c:'purple',name:'AI і секрети',q:{cas:'Ви довіряєте AI-помічнику конфіденційний документ для аналізу. Дані зашифровані при передачі. Помічник працює на чужих серверах.',qq:'Чи в безпеці ваші дані?',
+  opts:['Ні — щоб прочитати документ AI має його розшифрувати і бачить все','Так — шифрування при передачі повністю захищає дані на всіх етапах','Так — великі AI-компанії гарантують що не зберігають дані користувачів','Ні — але лише тому що AI може показати дані іншому користувачу'],ans:0,ok:'Щоб обробити дані AI мусить їх «бачити». Шифрування захищає канал але не процес обробки.',bad:'Під час обробки AI працює з даними у відкритому вигляді — це принципово інший ризик ніж перехоплення.',ref:'Тема 12 — AI-специфічні ризики для даних і криптографії'}},
+{id:13,c:'coral',name:'Системний погляд',q:{cas:'Замок на дверях — найкращий у світі. Але двері встановлені у тонку гіпсокартонну стіну.',qq:'Чи безпечний будинок?',
+  opts:['Ні — безпека визначається найслабшим елементом а не найсильнішим','Так — непрохідний замок робить проникнення через двері неможливим','Так — зловмисники завжди намагаються відкрити замок і не шукають обходів','Ні — але проблема лише в тому що треба поставити ще один замок зверху'],ans:0,ok:'Найкращий алгоритм не рятує якщо система має обхідні шляхи. Потрібен системний погляд.',bad:'Зловмисник не ламає найсильніше місце — він шукає найслабше. Оцінка має бути системною.',ref:'Тема 13 — Криптоаналіз і системна оцінка захищеності'}},
+{id:14,c:'amber',name:'Від слів до діла',q:{cas:'Менеджер каже: «Потрібна політика безпеки.» Колега завантажує шаблон з інтернету і вписує назву компанії.',qq:'Чи захистить це при реальній перевірці?',
+  opts:['Ні — політика без аналізу конкретної системи це порожній документ','Так — головне щоб документ існував, зміст перевіряють дуже рідко','Так — шаблони створені експертами і підходять будь-якій компанії','Ні — але достатньо лише дописати список технологій і все готово'],ans:0,ok:'Політика — відображення реальних рішень: що захищаємо, як, хто відповідає.',bad:'Шаблон без зв\'язку з реальною системою не пройде аудит і не захистить компанію.',ref:'Тема 14 — Політика захисту даних на практиці'}}
+];
+
+// ===== STATE =====
+const N=topics.length;let state=Array(N).fill('ok'),spinning=false,angle=0,vel=0,answered=new Set(),lSeg=-1;
+
+// ===== RAIN =====
+const rc=document.getElementById('rain'),rx=rc.getContext('2d');
+const HX='0123456789ABCDEF';let rCols=[];
+function initR(){rc.width=innerWidth;rc.height=innerHeight;rCols=[];const cw=22;for(let i=0;i<Math.ceil(innerWidth/cw);i++){rCols.push({x:i*cw,y:Math.random()*innerHeight,sp:0.15+Math.random()*0.3,ch:[]});for(let j=0;j<Math.ceil(innerHeight/16)+4;j++)rCols[i].ch.push(HX[Math.floor(Math.random()*16)]+HX[Math.floor(Math.random()*16)])}}
+function drawR(){rx.fillStyle='rgba(5,8,16,0.07)';rx.fillRect(0,0,rc.width,rc.height);rx.font='9px IBM Plex Mono';rCols.forEach(c=>{c.y+=c.sp;if(c.y>innerHeight+180)c.y=-180;c.ch.forEach((ch,i)=>{const cy=c.y+i*16;if(cy<-16||cy>innerHeight+16)return;const f=Math.max(0,1-Math.abs(cy-c.y-80)/220);rx.fillStyle=`rgba(46,196,160,${0.025*f})`;rx.fillText(ch,c.x,cy);if(Math.random()<0.003)c.ch[i]=HX[Math.floor(Math.random()*16)]+HX[Math.floor(Math.random()*16)]})})}
+
+// ===== WHEEL =====
+const wc=document.getElementById('wc'),wx=wc.getContext('2d');
+let WW,WH,WR,WX,WY;const sA=Math.PI*2/N;
+function sizeW(){WW=wc.width=innerWidth;WH=wc.height=innerHeight;WR=Math.min(WW,WH)*0.37;WX=WW/2;WY=WH/2;
+  document.getElementById('ptr').style.top=(WY-WR-16)+'px'}
+
+function drawW(){
+  wx.clearRect(0,0,WW,WH);
+  // Outer glow rings
+  for(let r=3;r>=0;r--){wx.beginPath();wx.arc(WX,WY,WR+8+r*6,0,Math.PI*2);wx.strokeStyle=`rgba(46,196,160,${0.015-r*0.003})`;wx.lineWidth=2;wx.stroke()}
+  // Shadow
+  wx.save();wx.shadowColor='rgba(0,0,0,0.5)';wx.shadowBlur=40;wx.shadowOffsetY=6;
+  wx.beginPath();wx.arc(WX,WY,WR,0,Math.PI*2);wx.fillStyle='#0c1020';wx.fill();wx.restore();
+  
+  for(let i=0;i<N;i++){
+    const a0=angle+i*sA,a1=a0+sA,tp=topics[i],s=state[i],cc=CC[tp.c];
+    wx.beginPath();wx.moveTo(WX,WY);wx.arc(WX,WY,WR,a0,a1);wx.closePath();
+    
+    // Gradient fill per segment
+    const mA=a0+sA/2;
+    const gx1=WX+Math.cos(mA)*WR*0.2,gy1=WY+Math.sin(mA)*WR*0.2;
+    const gx2=WX+Math.cos(mA)*WR*0.95,gy2=WY+Math.sin(mA)*WR*0.95;
+    const gr=wx.createLinearGradient(gx1,gy1,gx2,gy2);
+    if(s==='bad'){gr.addColorStop(0,'rgba(217,79,79,0.06)');gr.addColorStop(1,'rgba(217,79,79,0.2)')}
+    else if(s==='good'){gr.addColorStop(0,'rgba(46,196,160,0.05)');gr.addColorStop(1,'rgba(46,196,160,0.16)')}
+    else{gr.addColorStop(0,`rgba(${cc[0]},${cc[1]},${cc[2]},0.02)`);gr.addColorStop(1,`rgba(${cc[0]},${cc[1]},${cc[2]},0.08)`)}
+    wx.fillStyle=gr;wx.fill();
+    
+    // Border
+    wx.strokeStyle=s==='bad'?'rgba(217,79,79,0.4)':s==='good'?'rgba(46,196,160,0.35)':`rgba(${cc[0]},${cc[1]},${cc[2]},0.12)`;
+    wx.lineWidth=1;wx.stroke();
+    
+    // Label
+    wx.save();const lR=WR*0.6;
+    wx.translate(WX+Math.cos(mA)*lR,WY+Math.sin(mA)*lR);
+    const normA=((mA%(Math.PI*2))+(Math.PI*2))%(Math.PI*2);
+    wx.rotate(mA+(normA>Math.PI/2&&normA<Math.PI*1.5?-Math.PI/2:Math.PI/2));
+    if(normA>Math.PI/2&&normA<Math.PI*1.5)wx.rotate(Math.PI);
+    wx.textAlign='center';
+    wx.font='600 11px IBM Plex Mono';
+    wx.fillStyle=s==='bad'?'#f06060':s==='good'?'#3eeabc':CB[tp.c];
+    wx.fillText(`T${String(tp.id).padStart(2,'0')}`,0,-6);
+    wx.font='500 9.5px IBM Plex Sans';
+    wx.fillStyle=s==='bad'?'rgba(240,96,96,0.7)':s==='good'?'rgba(62,234,188,0.7)':'rgba(255,255,255,0.45)';
+    wx.fillText(tp.name,0,7);
+    if(s==='bad'){wx.font='14px sans-serif';wx.fillStyle='#f06060';wx.fillText('✕',0,23)}
+    if(s==='good'){wx.font='13px sans-serif';wx.fillStyle='#3eeabc';wx.fillText('✓',0,23)}
+    wx.restore();
+  }
+  // Inner ring
+  wx.beginPath();wx.arc(WX,WY,WR*0.18,0,Math.PI*2);
+  const cg=wx.createRadialGradient(WX,WY,0,WX,WY,WR*0.18);
+  cg.addColorStop(0,'#141a2a');cg.addColorStop(1,'#0e1220');
+  wx.fillStyle=cg;wx.fill();
+  wx.strokeStyle='rgba(46,196,160,0.15)';wx.lineWidth=2;wx.stroke();
+  const bc=state.filter(s=>s==='bad').length;
+  wx.font='600 12px IBM Plex Mono';wx.fillStyle=bc?'#f06060':'rgba(46,196,160,0.5)';
+  wx.textAlign='center';wx.textBaseline='middle';wx.fillText(bc?`${bc}☠`:'⟳',WX,WY);
+  // Outer rim
+  wx.beginPath();wx.arc(WX,WY,WR+2,0,Math.PI*2);wx.strokeStyle='rgba(46,196,160,0.06)';wx.lineWidth=5;wx.stroke();
+}
+
+function updB(){document.getElementById('sbar').innerHTML=state.map(s=>`<div class="s ${s==='bad'?'bad':s==='good'?'ok':''}"></div>`).join('');
+  const b=state.filter(s=>s==='bad').length;document.getElementById('slbl').textContent=`${N-b}/${N} protected`}
+
+// ===== SPIN =====
+function spin(){
+  if(spinning)return;if(answered.size>=N){showRes();return}
+  AC.resume();spinning=true;document.getElementById('sbtn').disabled=true;
+  document.getElementById('qov').classList.remove('show');
+  vel=0.17+Math.random()*0.13;lSeg=-1;requestAnimationFrame(tickS)}
+function tickS(){
+  angle+=vel;vel*=0.987;
+  const norm=(((-angle)%(Math.PI*2))+(Math.PI*2))%(Math.PI*2);
+  const cur=Math.floor(((norm+Math.PI*1.5)%(Math.PI*2))/sA)%N;
+  if(cur!==lSeg){lSeg=cur;if(vel>0.008)sT()}
+  drawW();
+  if(vel>0.002){requestAnimationFrame(tickS)}
+  else{let si=cur;if(answered.has(si)){for(let d=1;d<N;d++){const ni=(si+d)%N;if(!answered.has(ni)){si=ni;break}}}
+    if(answered.has(si)){spinning=false;showRes();return}
+    spinning=false;showQ(si)}}
+
+function showQ(idx){
+  const tp=topics[idx],q=tp.q;
+  document.getElementById('qc').innerHTML=`<div class="qt" style="color:${CS[tp.c]}">T${String(tp.id).padStart(2,'0')} — ${tp.name}</div>
+    <div class="qcase">${q.cas}</div><div class="qq">${q.qq}</div>
+    ${q.opts.map((o,i)=>`<button class="qo" onclick="doA(${idx},${i})">${o}</button>`).join('')}
+    <div class="qfb" id="qfb"></div><button class="qnx" id="qnx" onclick="closeQ()">Далі →</button>`;
+  document.getElementById('qov').classList.add('show')}
+
+function doA(ti,ch){
+  const q=topics[ti].q,co=q.ans,ok=ch===co;
+  document.querySelectorAll('.qo').forEach((b,i)=>{b.disabled=true;if(i===co)b.classList.add('ok');if(i===ch&&ch!==co)b.classList.add('bad')});
+  const fb=document.getElementById('qfb');fb.className=`qfb show ${ok?'isok':'isbad'}`;
+  fb.innerHTML=`${ok?q.ok:q.bad}<div class="ref">📖 ${q.ref}</div>`;
+  if(ok){state[ti]='good';sO()}else{state[ti]='bad';sB()}
+  answered.add(ti);drawW();updB();document.getElementById('qnx').classList.add('show')}
+
+function closeQ(){document.getElementById('qov').classList.remove('show');document.getElementById('sbtn').disabled=false;
+  if(answered.size>=N)document.getElementById('sbtn').textContent='→ Результат'}
+
+function showRes(){
+  const b=state.filter(s=>s==='bad').length,ok=N-b;let g,m;
+  if(b===0){g='🛡️ ПОВНИЙ ЗАХИСТ';m='Жодного витоку. Відмінна інтуїція — тепер час розібратися у деталях на курсі.'}
+  else if(b<=3){g='⚠️ ЧАСТКОВІ ВТРАТИ';m=`${b} прогалин. Хороша основа — курс заповнить прогалини конкретними механізмами.`}
+  else if(b<=7){g='🔓 СЕРЙОЗНИЙ ВИТІК';m=`${b} із ${N}. Це нормально — саме для цього і є цей курс.`}
+  else{g='☠️ КОМПРОМЕТАЦІЯ';m=`${b}/${N}. Не хвилюйтесь — після курсу ці питання будуть очевидними.`}
+  document.getElementById('rc').innerHTML=`<div class="rt">${g}</div><div class="rs" style="color:${b===0?'#2ec4a0':b<=3?'#d4983a':'#d94f4f'}">${ok}/${N}</div><div class="rd">${m}</div><button class="rb" onclick="restart()">Ще раз</button>`;
+  document.getElementById('rov').classList.add('show')}
+
+function restart(){state=Array(N).fill('ok');answered=new Set();
+  document.getElementById('rov').classList.remove('show');document.getElementById('qov').classList.remove('show');
+  document.getElementById('sbtn').disabled=false;document.getElementById('sbtn').textContent='⟳ Spin';drawW();updB()}
+
+// ===== INIT =====
+function initGame(){sizeW();initR();drawW();updB();requestAnimationFrame(loop)}
+function loop(){requestAnimationFrame(loop);drawR();if(!spinning)drawW()}
+addEventListener('resize',()=>{sizeW();initR()});
+</script>
+</body>
+</html>
